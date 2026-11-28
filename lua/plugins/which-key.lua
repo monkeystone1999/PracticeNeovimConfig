@@ -3,6 +3,10 @@ return {
     event = "VeryLazy",
     opts = {
         spec = {
+            { "<leader>g", group = "Git" },
+            { "<leader>gd", group = "Diffview" },
+            { "<leader>gh", group = "Git Hunk" },
+            { "<leader>s", group = "Search/Replace" },
             { "<leader>w", group = "Window" },
             { "<leader>wt", group = "Split Terminal" },
         },

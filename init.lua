@@ -70,5 +70,6 @@ else
     require("custom.workspace.workspace_buffer").setup()
     require("custom.dashboard.dashboard").setup()
     require("custom.split_terminal").setup()
+    require("custom.podman_tui").setup()
     -- require("custom.netrw").setup()
 end

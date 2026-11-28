@@ -47,6 +47,21 @@ return {
             "saghen/blink.cmp",
         },
         config = function()
+            -- Podman Containerfile 및 Compose 파일타입 인식
+            vim.filetype.add({
+                filename = {
+                    ["Containerfile"] = "dockerfile",
+                    ["compose.yaml"] = "yaml.docker-compose",
+                    ["compose.yml"] = "yaml.docker-compose",
+                    ["podman-compose.yaml"] = "yaml.docker-compose",
+                    ["podman-compose.yml"] = "yaml.docker-compose",
+                },
+                pattern = {
+                    ["Containerfile%..*"] = "dockerfile",
+                    [".*%.containerfile"] = "dockerfile",
+                },
+            })
+
             local capabilities = require("blink.cmp").get_lsp_capabilities()
 
             -- 모든 LSP 서버에 Blink completion capabilities 적용
@@ -173,6 +188,8 @@ return {
                     "lua_ls",
                     "clangd",
                     "neocmake",
+                    "dockerls",
+                    "docker_compose_language_service",
                 },
                 automatic_enable = true,
             })
