@@ -104,27 +104,16 @@ return {
                     }
 
                     -- Navigation
-                    opts.desc = "Go to definition"
                     vim.keymap.set("n", "gd", vim.lsp.buf.definition, opts)
-
-                    opts.desc = "Go to declaration"
                     vim.keymap.set("n", "gD", vim.lsp.buf.declaration, opts)
-
-                    opts.desc = "Hover documentation"
                     vim.keymap.set("n", "K", vim.lsp.buf.hover, opts)
-
-                    opts.desc = "Go to references"
                     vim.keymap.set("n", "gr", vim.lsp.buf.references, opts)
 
                     -- Refactoring
-                    opts.desc = "Rename symbol"
                     vim.keymap.set("n", "<leader>rn", vim.lsp.buf.rename, opts)
-
-                    opts.desc = "Code action"
                     vim.keymap.set("n", "<leader>ca", vim.lsp.buf.code_action, opts)
 
                     -- Diagnostics
-                    opts.desc = "Show line diagnostics"
                     vim.keymap.set("n", "<leader>d", vim.diagnostic.open_float, opts)
 
                     -- Inlay Hints

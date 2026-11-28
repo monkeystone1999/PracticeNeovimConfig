@@ -3,7 +3,7 @@ return {
     dependencies = { "nvim-lua/plenary.nvim" },
     cmd = { "LazyGit" },
     keys = {
-        { "<leader>lg", "<cmd>LazyGit<cr>", desc = "LazyGit 열기" },
+        { "<leader>lg", "<cmd>LazyGit<cr>" },
     },
     config = function()
         -- 1. 창 크기 비율 조절 (0.0 ~ 1.0)

@@ -377,7 +377,7 @@ function M.setup()
 
     vim.keymap.set("n", "<leader>db", function()
         M.toggle()
-    end, { silent = true, desc = "Toggle Dashboard" })
+    end, { silent = true })
 
     -- 핵심 보호 로직:
     -- 어느 패널에서든 e, f, g, <leader>ff, <leader>fg, <leader>e 등을 통해 파일이 선택되어

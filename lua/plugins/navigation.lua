@@ -4,16 +4,14 @@ return {
         "folke/flash.nvim",
         event = "VeryLazy",
         ---@type Flash.Config
-        opts = {},
-        keys = {
-            {
-                "s",
-                mode = { "n", "x", "o" },
-                function()
-                    require("flash").jump()
-                end,
-                desc = "Flash: 화면 내 빠른 점프",
+        opts = {
+            modes = {
+                search = {
+                    enabled = true,
+                },
             },
+        },
+        keys = {
             {
                 "S",
                 mode = { "n", "x", "o" },
@@ -50,7 +48,7 @@ return {
     },
 
     -- 2. 자주 오가는 핵심 파일(.h / .cpp 등) 핀 고정 및 즉시 전환 (Harpoon 2)
-    -- (<leader>a 는 text_obj.lua 의 매개변수 스왑이므로 충돌 없는 <leader>h* 및 <leader>1~4 사용)
+    -- (<leader>a 는 text_obj.lua 의 매개변수 스왑이므로 충돌 없는 <leader>h* 사용, 파일 선택은 <leader>e 사이드 패널 활용)
     {
         "ThePrimeagen/harpoon",
         branch = "harpoon2",
@@ -89,34 +87,6 @@ return {
                     })
                 end,
                 desc = "Harpoon: 고정 파일 목록 토글",
-            },
-            {
-                "<leader>1",
-                function()
-                    require("harpoon"):list():select(1)
-                end,
-                desc = "Harpoon: 1번 파일로 이동",
-            },
-            {
-                "<leader>2",
-                function()
-                    require("harpoon"):list():select(2)
-                end,
-                desc = "Harpoon: 2번 파일로 이동",
-            },
-            {
-                "<leader>3",
-                function()
-                    require("harpoon"):list():select(3)
-                end,
-                desc = "Harpoon: 3번 파일로 이동",
-            },
-            {
-                "<leader>4",
-                function()
-                    require("harpoon"):list():select(4)
-                end,
-                desc = "Harpoon: 4번 파일로 이동",
             },
             {
                 "<leader>hp",

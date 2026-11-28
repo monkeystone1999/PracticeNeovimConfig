@@ -151,7 +151,7 @@ function M.setup()
             return
         end
         win = vim.api.nvim_open_win(buf, true, get_win_opts())
-    end, { desc = "Open Workspace List" })
+    end)
 end
 
 return M

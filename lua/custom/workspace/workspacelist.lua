@@ -222,7 +222,7 @@ function M.setup()
             end
         end
     })
-    vim.keymap.set("n", "<leader>ws", M.open_workspace_list_ui, { desc = "Open Workspace List" })
+    vim.keymap.set("n", "<leader>ws", M.open_workspace_list_ui)
 end
 
 return M

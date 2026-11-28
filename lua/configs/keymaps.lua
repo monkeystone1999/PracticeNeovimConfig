@@ -4,6 +4,7 @@
 local float_term = {
     buf = nil,
     win = nil,
+    job_id = nil,
     cwd = nil,
 }
 
@@ -34,29 +35,34 @@ local function get_float_term_config(target_dir)
     }
 end
 
-local function resolve_term_dir(use_current_file_dir)
-    if use_current_file_dir then
-        -- oil.nvim 버퍼인 경우 oil의 현재 디렉터리 사용
-        if vim.bo.filetype == "oil" then
-            local ok, oil = pcall(require, "oil")
-            if ok then
-                local oil_dir = oil.get_current_dir()
-                if oil_dir and oil_dir ~= "" and vim.fn.isdirectory(oil_dir) == 1 then
-                    return vim.fs.normalize(oil_dir)
-                end
-            end
-        end
-
-        local buf_name = vim.api.nvim_buf_get_name(0)
-        if buf_name ~= "" then
-            local file_dir = vim.fn.fnamemodify(buf_name, ":p:h")
-            if file_dir ~= "" and vim.fn.isdirectory(file_dir) == 1 then
-                return vim.fs.normalize(file_dir)
-            end
-        end
+local function resolve_term_dir(use_root)
+    if use_root then
+        return vim.fn.has("win32") == 1 and "C:/" or "/"
     end
-
     return vim.fs.normalize(vim.fn.getcwd(0))
+end
+
+local function build_cd_cmd(target_dir)
+    local shell = (vim.o.shell or ""):lower()
+    if shell:find("pwsh") or shell:find("powershell") then
+        return string.format("Set-Location -LiteralPath '%s'; Clear-Host\r\n", target_dir:gsub("'", "''"))
+    elseif shell:find("cmd") then
+        return string.format('cd /d "%s" && cls\r\n', target_dir)
+    end
+    return string.format("cd %s && clear\n", vim.fn.shellescape(target_dir))
+end
+
+local function is_term_alive()
+    if not float_term.buf or not vim.api.nvim_buf_is_valid(float_term.buf) then
+        return false
+    end
+    if vim.bo[float_term.buf].buftype ~= "terminal" then
+        return false
+    end
+    if not float_term.job_id or float_term.job_id <= 0 then
+        return false
+    end
+    return vim.fn.jobwait({ float_term.job_id }, 0)[1] == -1
 end
 
 local function close_float_term()
@@ -80,42 +86,47 @@ local function bind_term_keymaps(buf)
     end, opts)
 end
 
--- force_new_or_cwd:
---   false (<leader>tT) : 기존 플로팅 터미널 버퍼 재사용 (토글 동작, 작업 디렉터리 유지)
---   true  (<leader>tt) : 현재 파일이 위치한 디렉터리 기준으로 새 터미널 세션 열기
-local function open_float_term(use_current_file_dir)
+-- use_root:
+--   false (<leader>tt) : 현재 Neovim pwd(vim.fn.getcwd(0))로 cd 후 플로팅 터미널 표시
+--   true  (<leader>tT) : 파일시스템 루트(/)로 cd 후 플로팅 터미널 표시
+local function open_float_term(use_root)
     -- 이미 창이 열려 있으면 닫기(토글)
     if float_term.win and vim.api.nvim_win_is_valid(float_term.win) then
         close_float_term()
         return
     end
 
-    local target_dir = resolve_term_dir(use_current_file_dir)
-
-    local need_new_term = use_current_file_dir
-        or not float_term.buf
-        or not vim.api.nvim_buf_is_valid(float_term.buf)
-        or vim.bo[float_term.buf].buftype ~= "terminal"
+    local target_dir = resolve_term_dir(use_root)
+    local need_new_term = not is_term_alive()
 
     if need_new_term then
-        -- 기존 숨겨진 터미널 버퍼가 있으면 정리 (좀비 터미널 프로세스 방지)
         if float_term.buf and vim.api.nvim_buf_is_valid(float_term.buf) then
             pcall(vim.api.nvim_buf_delete, float_term.buf, { force = true })
         end
         float_term.buf = vim.api.nvim_create_buf(false, true)
         vim.bo[float_term.buf].bufhidden = "hide"
-        float_term.cwd = target_dir
+        float_term.job_id = nil
     end
 
+    float_term.cwd = target_dir
     float_term.win = vim.api.nvim_open_win(float_term.buf, true, get_float_term_config(float_term.cwd))
 
+    local cd_cmd = build_cd_cmd(target_dir)
     if need_new_term then
-        vim.fn.jobstart({ vim.o.shell }, {
+        float_term.job_id = vim.fn.jobstart({ vim.o.shell }, {
             term = true,
             cwd = target_dir,
             env = { PWD = target_dir },
         })
         bind_term_keymaps(float_term.buf)
+        local job_id = float_term.job_id
+        vim.defer_fn(function()
+            if job_id and job_id > 0 and vim.fn.jobwait({ job_id }, 0)[1] == -1 then
+                pcall(vim.fn.chansend, job_id, cd_cmd)
+            end
+        end, 80)
+    else
+        pcall(vim.fn.chansend, float_term.job_id, cd_cmd)
     end
 
     vim.cmd("startinsert")
@@ -131,15 +142,15 @@ vim.api.nvim_create_autocmd("VimResized", {
     end,
 })
 
--- <leader>tT : 기존 플로팅 터미널 토글 (작업 상태 유지, 현재 cwd 기준)
+-- <leader>tT : 루트(/) 디렉터리에서 플로팅 터미널 열기
 vim.keymap.set({ "n", "t" }, "<leader>tT", function()
-    open_float_term(false)
-end, { silent = true, desc = "Floating Terminal 토글" })
-
--- <leader>tt : 현재 열린 파일의 폴더 경로에서 새 플로팅 터미널 열기
-vim.keymap.set({ "n", "t" }, "<leader>tt", function()
     open_float_term(true)
-end, { silent = true, desc = "Floating Terminal 새로 열기" })
+end, { silent = true })
+
+-- <leader>tt : 현재 pwd로 cd 후 플로팅 터미널 열기
+vim.keymap.set({ "n", "t" }, "<leader>tt", function()
+    open_float_term(false)
+end, { silent = true })
 
 -- ==========================================================================
 -- 읽기 전용 / 보조 유틸리티 창에서 q 및 <Esc> 로 즉시 닫기
@@ -162,3 +173,68 @@ vim.api.nvim_create_autocmd("FileType", {
         vim.keymap.set("n", "<Esc>", "<cmd>close<cr>", opts)
     end,
 })
+
+-- ==========================================================================
+-- 창 크기 조절 (<C-=> / <C-+> 확대, <C--> 축소)
+-- ==========================================================================
+local function find_parent_layout(node, target_win, parent_type)
+    local kind = node[1]
+    if kind == "leaf" then
+        if node[2] == target_win then
+            return parent_type
+        end
+        return nil
+    end
+    for _, child in ipairs(node[2]) do
+        local found = find_parent_layout(child, target_win, kind)
+        if found then
+            return found
+        end
+    end
+    return nil
+end
+
+local function resize_current_window(delta)
+    local win = vim.api.nvim_get_current_win()
+    -- 플로팅 창은 제외
+    if vim.api.nvim_win_get_config(win).relative ~= "" then
+        return
+    end
+
+    local layout_type = find_parent_layout(vim.fn.winlayout(), win, nil)
+    if not layout_type then
+        return
+    end
+
+    if layout_type == "row" then
+        -- 좌우(수직) 분할: 너비 조절
+        local step = delta * 4
+        local sign = step > 0 and "+" or ""
+        pcall(vim.cmd, "vertical resize " .. sign .. step)
+    elseif layout_type == "col" then
+        -- 상하(수평) 분할: 높이 조절
+        local step = delta * 2
+        local sign = step > 0 and "+" or ""
+        pcall(vim.cmd, "resize " .. sign .. step)
+    end
+end
+
+vim.keymap.set({ "n", "t" }, "<C-=>", function()
+    resize_current_window(1)
+end, { silent = true, desc = "Window: 크기 확대" })
+
+vim.keymap.set({ "n", "t" }, "<C-+>", function()
+    resize_current_window(1)
+end, { silent = true, desc = "Window: 크기 확대" })
+
+vim.keymap.set({ "n", "t" }, "<C-->", function()
+    resize_current_window(-1)
+end, { silent = true, desc = "Window: 크기 축소" })
+
+-- 분할 터미널(비-플로팅)에서 <Esc> 로 Normal 모드 전환
+vim.keymap.set("t", "<Esc>", function()
+    if vim.api.nvim_win_get_config(0).relative ~= "" then
+        return "<Esc>"
+    end
+    return "<C-\\><C-n>"
+end, { expr = true, silent = true, desc = "Terminal: Normal 모드 전환 (<Esc>)" })
