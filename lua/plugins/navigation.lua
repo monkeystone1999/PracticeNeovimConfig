@@ -72,8 +72,61 @@ return {
             {
                 "<leader>ha",
                 function()
-                    require("harpoon"):list():add()
-                    vim.notify("현재 파일을 Harpoon에 고정했습니다.", vim.log.levels.INFO, { title = "Harpoon" })
+                    local harpoon = require("harpoon")
+                    local ft = vim.bo.filetype
+
+                    local raw_path = nil
+                    local row, col = 1, 0
+
+                    if ft == "minifiles" then
+                        local ok_mf, mf = pcall(require, "mini.files")
+                        if ok_mf then
+                            local entry = mf.get_fs_entry()
+                            if entry and entry.path then
+                                raw_path = entry.path
+                            end
+                        end
+                    else
+                        raw_path = vim.api.nvim_buf_get_name(0)
+                        local cursor = vim.api.nvim_win_get_cursor(0)
+                        row, col = cursor[1], cursor[2]
+                    end
+
+                    if not raw_path or raw_path == "" then
+                        vim.notify("Harpoon에 추가할 유효한 파일 경로가 없습니다.", vim.log.levels.WARN, { title = "Harpoon" })
+                        return
+                    end
+
+                    local path = raw_path:gsub("^oil://", ""):gsub("^minifiles://%d+/", "")
+                    path = vim.fs.normalize(path)
+                    if #path > 1 then
+                        path = path:gsub("/+$", "")
+                    end
+
+                    local cwd = vim.fs.normalize(vim.fn.getcwd(0))
+                    if #cwd > 1 then
+                        cwd = cwd:gsub("/+$", "")
+                    end
+
+                    local prefix = cwd == "/" and "/" or (cwd .. "/")
+                    local rel_path
+                    if path:sub(1, #prefix) == prefix then
+                        rel_path = path:sub(#prefix + 1)
+                    elseif path == cwd then
+                        rel_path = "."
+                    else
+                        rel_path = path
+                    end
+
+                    harpoon:list():add({
+                        value = rel_path,
+                        context = {
+                            row = row,
+                            col = col,
+                        },
+                    })
+                    vim.api.nvim_exec_autocmds("User", { pattern = "HarpoonListChanged" })
+                    vim.notify("Harpoon에 고정: " .. rel_path, vim.log.levels.INFO, { title = "Harpoon" })
                 end,
                 desc = "Harpoon: 현재 파일 추가",
             },

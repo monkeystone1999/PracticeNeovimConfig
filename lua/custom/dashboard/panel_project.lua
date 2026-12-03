@@ -15,7 +15,7 @@ local callbacks = {
 local panel = {
     title = "Project",
     content = {
-        "[e] File Explorer (Oil)",
+        "[e] File Explorer (mini.files)",
         "[f] Find Files",
         "[g] Live Grep",
         "[q] Quick Dashboard",
@@ -25,7 +25,7 @@ local panel = {
 -- 각 단축키에 대응하는 실제 동작 정의
 local actions = {
     e = function()
-        require("oil").open_float()
+        require("mini.files").open(vim.fn.getcwd(0), false)
     end,
     f = function()
         require("telescope.builtin").find_files()
